@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX HFT</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#070b16;color:white;font-family:Arial}
+.top{display:flex;align-items:center;gap:10px;padding:14px;background:#0d1328;position:sticky;top:0;z-index:10}
+.top b{font-size:20px}.top b span{color:#2563eb}
+.badge{background:#f59e0b;color:black;font-size:10px;padding:3px 8px;border-radius:20px}
+.card{background:#131c33;border-radius:16px;padding:15px;margin:12px}
+.big{font-size:28px;font-weight:bold}
+.row{display:flex;justify-content:space-between;padding:5px 0;font-size:14px}
+.green{color:#22c55e}.red{color:#ef4444}.gray{color:#94a3b8}
+button{width:100%;padding:14px;border:0;border-radius:12px;font-weight:bold;font-size:16px}
+.start{background:#2563eb;color:white}.stop{background:#ef4444;color:white}.connect{background:#22c55e;color:black}
+input,select{width:100%;padding:11px;margin:6px 0;border-radius:10px;border:1px solid #26314f;background:#0f172a;color:white}
+.tabs{display:flex;gap:8px;margin:12px}
+.tab{flex:1;text-align:center;padding:10px;border-radius:10px;background:#1e293b;font-size:13px;font-weight:bold}
+.tab.active{background:#2563eb}
+.log{font-size:12px;max-height:180px;overflow:auto;line-height:1.6}
+canvas{width:100%;height:180px;background:#0f172a;border-radius:12px}
+.stats{display:flex;gap:8px;margin:12px}
+.stat{flex:1;background:#131c33;border-radius:12px;padding:12px;text-align:center}
+.stat b{font-size:18px;display:block}
+</style>
+</head>
+<body>
+
+<div class="top"><span style="font-size:22px">☰</span><b>APEX <span>HFT</span></b><span class="badge">DEMO</span><span style="margin-left:auto">🔔</span></div>
+
+<div class="tabs"><div class="tab active" onclick="showTab('dash',this)">Dashboard</div><div class="tab" onclick="showTab('broker',this)">Broker</div><div class="tab" onclick="showTab('log',this)">Log</div></div>
+
+<!-- DASHBOARD -->
+<div id="dash">
+<div class="card">
+<div class="row"><span class="gray">Demo Balance</span><span>● <span id="connTxt">Not Connected</span></span></div>
+<div class="big" id="bal">$2,500.00</div>
+<div class="row"><span>HFT P/L Today</span><b id="pl" class="green">+$0.00</b></div>
+</div>
+
+<div class="stats">
+<div class="stat"><span class="gray">Win Rate</span><b id="winRate" class="green">0%</b></div>
+<div class="stat"><span class="gray">Trades</span><b id="totalTrades">0</b></div>
+<div class="stat"><span class="gray">Open</span><b id="openCount">0</b></div>
+</div>
+
+<div class="card">
+<div class="row"><span><b id="pairTxt">BTCUSD</b> <span class="gray">• Live Chart</span></span><b id="status" class="red">● STOPPED</b></div>
+<div class="big" id="price">67,432.10</div>
+<div class="row"><span class="gray">Timeframe</span><span><button style="width:auto;padding:5px 10px;background:#2563eb" onclick="setTF('M1')">M1</button> <button style="width:auto;padding:5px 10px;background:#1e293b" onclick="setTF('M5')">M5</button> <button style="width:auto;padding:5px 10px;background:#1e293b" onclick="setTF('H1')">H1</button></span></div>
+<canvas id="chart" width="360" height="180"></canvas>
+<div class="row"><span class="gray">High: <b id="high" style="color:white">-</b></span><span class="gray">Low: <b id="low" style="color:white">-</b></span></div>
+</div>
+
+<div class="card">
+<button id="toggleBtn" class="start" onclick="toggle()">▶ START HFT BOT</button>
+<button style="background:#1e293b;color:white;margin-top:8px" onclick="closeAll()">CLOSE ALL TRADES</button>
+</div>
+
+<div class="card">
+<b>⚡ HFT Settings</b><br><br>
+Pair <select id="pair" onchange="document.getElementById('pairTxt').innerText=this.value"><option>BTCUSD</option><option>EURUSD</option><option>GBPUSD</option><option>XAUUSD</option></select>
+Lot Volume <input id="lot" type="number" value="0.05" step="0.01">
+Entry Distance (pips) <input id="dist" type="number" value="2">
+Trades Per Wave <input id="perWave" type="number" value="10">
+Min Trade Duration (sec) <input id="minDur" type="number" value="2">
+Take Profit (pips) <input id="tp" type="number" value="2">
+Stop Loss (pips) <input id="sl" type="number" value="5">
+Daily Max Loss ($) <input id="maxLoss" type="number" value="50">
+</div>
+
+<div class="card"><b>Open Positions</b><div id="positions" style="font-size:13px;margin-top:8px">No open positions</div></div>
+</div>
+
+<!-- BROKER -->
+<div class="card" id="brokerCard" style="display:none">
+<b>🔌 Broker Connection</b>
+<div class="row"><span>Status:</span><b id="brokerStatus" class="red">● NOT CONNECTED</b></div>
+<div class="row"><span>Broker:</span><b id="brokerName">None</b></div>
+<div class="row"><span>Account:</span><b id="accShow">-</b></div><br>
+Broker <select id="broker"><option>Exness</option><option>Exness - Demo</option><option>FTMO</option><option>XM</option><option>IC Markets</option><option>Deriv</option><option>OANDA</option></select>
+Account Type <select id="accType"><option>Demo - SAFE</option><option>Real - NOT RECOMMENDED</option></select>
+Account Number <input id="accNum" type="text" placeholder="e.g. 12345678">
+Password <input id="accPass" type="password" placeholder="Demo password only">
+Server <select id="server"><option>Exness-MT5Trial / Demo</option><option>Exness-MT5Real1</option><option>Exness-MT5Real2</option><option>MT5 - Demo Server</option></select>
+<button class="connect" onclick="connectBroker()">CONNECT TO BROKER</button>
+<button style="background:#1e293b;color:white;margin-top:8px" onclick="disconnectBroker()">DISCONNECT</button>
+<p style="font-size:11px;color:#94a3b8">⚠️ Demo only. Login is saved on YOUR phone only.</p>
+</div>
+
+<div class="card" id="logCard" style="display:none"><b>Execution Log</b><div id="log" class="log">Bot ready...<br></div></div>
+
+<script>
+let balance=2500, price=67432.10, running=false, opened=0, closed=0, totalPL=0, trades=[], lastEntry=price, dailyLoss=0, wins=0, history=[67432.10];
+let hi=price, lo=price;
+function drawChart(){
+  let c=document.getElementById('chart'), ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  let min=Math.min(...history), max=Math.max(...history), range=(max-min)||1;
+  // grid
+  ctx.strokeStyle='#1e293b'; ctx.beginPath(); for(let y=0;y<4;y++){ ctx.moveTo(0,y*45); ctx.lineTo(360,y*45);} ctx.stroke();
+  // line
+  ctx.strokeStyle='#2563eb'; ctx.lineWidth=2; ctx.beginPath();
+  history.forEach((p,i)=>{ let x=i/(history.length-1)*360; let y=170-((p-min)/range)*160; if(i==0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke();
+  // last dot
+  let lastY=170-((history[history.length-1]-min)/range)*160;
+  ctx.fillStyle=history[history.length-1]>=history[history.length-2]?'#22c55e':'#ef4444';
+  ctx.beginPath(); ctx.arc(355,lastY,5,0,7); ctx.fill();
+  document.getElementById('high').innerText=hi.toFixed(2);
+  document.getElementById('low').innerText=lo.toFixed(2);
+}
+function showTab(n,el){ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); el.classList.add('active'); document.getElementById('dash').style.display=n=='dash'?'block':'none'; document.getElementById('brokerCard').style.display=n=='broker'?'block':'none'; document.getElementById('logCard').style.display=n=='log'?'block':'none'; }
+function setTF(tf){ log('Timeframe changed to '+tf); }
+function log(m){ document.getElementById('log').innerHTML = new Date().toLocaleTimeString()+' - '+m+'<br>'+document.getElementById('log').innerHTML; }
+function connectBroker(){ let b=document.getElementById('broker').value, a=document.getElementById('accNum').value, t=document.getElementById('accType').value; if(!a){alert('Enter Account Number');return;} if(t.includes('Real') && !confirm('Use Demo only! Continue?')) return; document.getElementById('brokerStatus').innerText='● CONNECTED - '+b; document.getElementById('brokerStatus').className='green'; document.getElementById('brokerName').innerText=b; document.getElementById('accShow').innerText=a; document.getElementById('connTxt').innerText='Connected to '+b; localStorage.setItem('apex_broker',b); log('Connected to '+b+' Account '+a); alert('Connected to '+b+' (Demo)'); }
+function disconnectBroker(){ document.getElementById('brokerStatus').innerText='● NOT CONNECTED'; document.getElementById('brokerStatus').className='red'; document.getElementById('connTxt').innerText='Not Connected'; log('Disconnected'); }
+function toggle(){ if(document.getElementById('brokerStatus').innerText.includes('NOT')){alert('Connect to Broker first! Go to Broker tab.');return;} running=!running; document.getElementById('status').innerText=running?'● RUNNING':'● STOPPED'; document.getElementById('status').className=running?'green':'red'; document.getElementById('toggleBtn').innerText=running?'⏹ STOP BOT':'▶ START HFT BOT'; document.getElementById('toggleBtn').className=running?'stop':'start'; log(running?'HFT Started':'HFT Stopped'); }
+function closeAll(){ trades.forEach(t=>closeTrade(t,'Manual')); }
+function closeTrade(t,reason){ let pips=(price-t.entry)*(t.type==='BUY'?1:-1); let profit=pips*parseFloat(document.getElementById('lot').value)*2; balance+=profit; totalPL+=profit; closed++; if(profit>0) wins++; if(profit<0) dailyLoss+=-profit; trades=trades.filter(x=>x!==t); log(`Closed ${t.type} #${t.id} ${reason} $${profit.toFixed(2)}`); update(); if(dailyLoss>=parseFloat(document.getElementById('maxLoss').value)){ log('MAX LOSS - AUTO STOP'); toggle(); } }
+function update(){ document.getElementById('bal').innerText='$'+balance.toFixed(2); document.getElementById('price').innerText=price.toLocaleString('en-US',{minimumFractionDigits:2}); document.getElementById('pl').innerText=(totalPL>=0?'+$':'-$')+Math.abs(totalPL).toFixed(2); document.getElementById('pl').className=totalPL>=0?'green':'red'; document.getElementById('totalTrades').innerText=opened+closed; document.getElementById('openCount').innerText=trades.length; document.getElementById('winRate').innerText=closed?Math.round(wins/closed*100)+'%':'0%'; document.getElementById('positions').innerHTML=trades.length?trades.map(t=>`#${t.id} ${t.type} ${document.getElementById('lot').value} @ ${t.entry.toFixed(2)} - ${((Date.now()-t.time)/1000).toFixed(1)}s`).join('<br>'):'No open positions'; drawChart(); }
+setInterval(()=>{ price+=(Math.random()-0.48)*8; hi=Math.max(hi,price); lo=Math.min(lo,price); history.push(price); if(history.length>60) history.shift(); if(!running){update();return;} let dist=parseFloat(document.getElementById('dist').value); let maxTrades=parseFloat(document.getElementById('perWave').value); let minDur=parseFloat(document.getElementById('minDur').value)*1000; if(Math.abs(price-lastEntry)>=dist && trades.length<maxTrades){ let type=price>lastEntry?'BUY':'SELL'; let id=++opened; trades.push({id,entry:price,type,time:Date.now()}); lastEntry=price; log(`Opened ${type} #${id} @ ${price.toFixed(2)}`); } [...trades].forEach(t=>{ let age=Date.now()-t.time; let move=(price-t.entry)*(t.type==='BUY'?1:-1); let tp=parseFloat(document.getElementById('tp').value); let sl=parseFloat(document.getElementById('sl').value); if(age>=minDur && move>=tp) closeTrade(t,'TP +'+tp); else if(move<=-sl) closeTrade(t,'SL -'+sl); }); update(); },500);
+drawChart();
+</script>
+</body>
+</html>
