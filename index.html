@@ -103,4 +103,26 @@ function drawChart(){
   ctx.strokeStyle='#1e293b'; ctx.beginPath(); for(let y=0;y<4;y++){ ctx.moveTo(0,y*45); ctx.lineTo(360,y*45);} ctx.stroke();
   // line
   ctx.strokeStyle='#2563eb'; ctx.lineWidth=2; ctx.beginPath();
-  history.forEach((p,i)=>{ let x=i/(history.length-1)*360; let y=170-((p-min)/range)*160; if(i
+  history.forEach((p,i)=>{ let x=i/(history.length-1)*360; let y=170-((p-min)/range)*160; if(i==0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke();
+  // last dot
+  let lastY=170-((history[history.length-1]-min)/range)*160;
+  ctx.fillStyle=history[history.length-1]>=history[history.length-2]?'#22c55e':'#ef4444';
+  ctx.beginPath(); ctx.arc(355,lastY,5,0,7); ctx.fill();
+  document.getElementById('high').innerText=hi.toFixed(2);
+  document.getElementById('low').innerText=lo.toFixed(2);
+}
+function showTab(n,el){ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); el.classList.add('active'); document.getElementById('dash').style.display=n=='dash'?'block':'none'; document.getElementById('brokerCard').style.display=n=='broker'?'block':'none'; document.getElementById('logCard').style.display=n=='log'?'block':'none'; }
+function setTF(tf){ log('Timeframe changed to '+tf); }
+function log(m){ document.getElementById('log').innerHTML = new Date().toLocaleTimeString()+' - '+m+'<br>'+document.getElementById('log').innerHTML; }
+function connectBroker(){ let b=document.getElementById('broker').value, a=document.getElementById('accNum').value, t=document.getElementById('accType').value; if(!a){alert('Enter Account Number');return;} if(t.includes('Real') && !confirm('Use Demo only! Continue?')) return; document.getElementById('brokerStatus').innerText='● CONNECTED - '+b; document.getElementById('brokerStatus').className='green'; document.getElementById('brokerName').innerText=b; document.getElementById('accShow').innerText=a; document.getElementById('connTxt').innerText='Connected to '+b; localStorage.setItem('apex_broker',b); log('Connected to '+b+' Account '+a); alert('Connected to '+b+' (Demo)'); }
+function disconnectBroker(){ document.getElementById('brokerStatus').innerText='● NOT CONNECTED'; document.getElementById('brokerStatus').className='red'; document.getElementById('connTxt').innerText='Not Connected'; log('Disconnected'); }
+function toggle(){ if(document.getElementById('brokerStatus').innerText.includes('NOT')){alert('Connect to Broker first! Go to Broker tab.');return;} running=!running; document.getElementById('status').innerText=running?'● RUNNING':'● STOPPED'; document.getElementById('status').className=running?'green':'red'; document.getElementById('toggleBtn').innerText=running?'⏹ STOP BOT':'▶ START HFT BOT'; document.getElementById('toggleBtn').className=running?'stop':'start'; log(running?'HFT Started':'HFT Stopped'); }
+function closeAll(){ trades.forEach(t=>closeTrade(t,'Manual')); }
+function closeTrade(t,reason){ let pips=(price-t.entry)*(t.type==='BUY'?1:-1); let profit=pips*parseFloat(document.getElementById('lot').value)*2; balance+=profit; totalPL+=profit; closed++; if(profit>0) wins++; if(profit<0) dailyLoss+=-profit; trades=trades.filter(x=>x!==t); log(`Closed ${t.type} #${t.id} ${reason} $${profit.toFixed(2)}`); update(); if(dailyLoss>=parseFloat(document.getElementById('maxLoss').value)){ log('MAX LOSS - AUTO STOP'); toggle(); } }
+function update(){ document.getElementById('bal').innerText='$'+balance.toFixed(2); document.getElementById('price').innerText=price.toLocaleString('en-US',{minimumFractionDigits:2}); document.getElementById('pl').innerText=(totalPL>=0?'+$':'-$')+Math.abs(totalPL).toFixed(2); document.getElementById('pl').className=totalPL>=0?'green':'red'; document.getElementById('totalTrades').innerText=opened+closed; document.getElementById('openCount').innerText=trades.length; document.getElementById('winRate').innerText=closed?Math.round(wins/closed*100)+'%':'0%'; document.getElementById('positions').innerHTML=trades.length?trades.map(t=>`#${t.id} ${t.type} ${document.getElementById('lot').value} @ ${t.entry.toFixed(2)} - ${((Date.now()-t.time)/1000).toFixed(1)}s`).join('<br>'):'No open positions'; drawChart(); }
+setInterval(()=>{ price+=(Math.random()-0.48)*8; hi=Math.max(hi,price); lo=Math.min(lo,price); history.push(price); if(history.length>60) history.shift(); if(!running){update();return;} let dist=parseFloat(document.getElementById('dist').value); let maxTrades=parseFloat(document.getElementById('perWave').value); let minDur=parseFloat(document.getElementById('minDur').value)*1000; if(Math.abs(price-lastEntry)>=dist && trades.length<maxTrades){ let type=price>lastEntry?'BUY':'SELL'; let id=++opened; trades.push({id,entry:price,type,time:Date.now()}); lastEntry=price; log(`Opened ${type} #${id} @ ${price.toFixed(2)}`); } [...trades].forEach(t=>{ let age=Date.now()-t.time; let move=(price-t.entry)*(t.type==='BUY'?1:-1); let tp=parseFloat(document.getElementById('tp').value); let sl=parseFloat(document.getElementById('sl').value); if(age>=minDur && move>=tp) closeTrade(t,'TP +'+tp); else if(move<=-sl) closeTrade(t,'SL -'+sl); }); update(); },500);
+drawChart();
+</script>
+</body>
+</html>
