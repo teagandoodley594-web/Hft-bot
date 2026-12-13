@@ -1,1 +1,123 @@
 
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HFT BOT</title>
+<style>
+body{background:#0a0f1e;color:white;font-family:Arial;padding:15px}
+.card{background:#131c33;border-radius:15px;padding:15px;margin-bottom:12px}
+button{width:100%;padding:14px;border:0;border-radius:12px;font-weight:bold;font-size:16px}
+.start{background:#2563eb;color:white}
+.stop{background:#ef4444;color:white}
+input,select{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;background:#1e293b;color:white}
+.green{color:#22c55e}.red{color:#ef4444}
+.row{display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+
+<h2>⚡ HFT BOT <span style="font-size:12px;background:#f59e0b;color:black;padding:3px 8px;border-radius:20px">DEMO ONLY</span></h2>
+
+<div class="card">
+<div class="row"><span>Balance:</span><b id="bal">$2,500.00</b></div>
+<div class="row"><span>BTCUSD:</span><b id="price">67432.10</b></div>
+<div class="row"><span>Status:</span><b id="status" class="red">STOPPED</b></div>
+<div class="row"><span>Opened:</span><b id="opened">0</b> <span>Closed:</span><b id="closed">0</b></div>
+<div class="row"><span>HFT P/L:</span><b id="pl" class="green">+$0.00</b></div>
+</div>
+
+<div class="card">
+<h3>HFT Settings</h3>
+Pair <select id="pair"><option>BTCUSD</option><option>EURUSD</option><option>GBPUSD</option><option>XAUUSD</option></select>
+Lot Volume <input id="lot" type="number" value="0.05" step="0.01">
+Entry Distance (pips) <input id="dist" type="number" value="2">
+Trades Per Wave <input id="perWave" type="number" value="10">
+Min Trade Duration (sec) <input id="minDur" type="number" value="2">
+Take Profit (pips) <input id="tp" type="number" value="2">
+Stop Loss (pips) <input id="sl" type="number" value="5">
+Daily Max Loss ($) <input id="maxLoss" type="number" value="50">
+</div>
+
+<div class="card">
+<button id="toggleBtn" class="start" onclick="toggle()">START HFT BOT</button>
+<button style="background:#334155;color:white;margin-top:8px" onclick="closeAll()">CLOSE ALL TRADES</button>
+</div>
+
+<div class="card">
+<h3>Open Positions (<span id="openCount">0</span>)</h3>
+<div id="positions">No open positions</div>
+</div>
+
+<div class="card">
+<h3>Execution Log</h3>
+<div id="log" style="font-size:13px;max-height:200px;overflow:auto">Bot ready...<br></div>
+</div>
+
+<script>
+let balance=2500, price=67432.10, running=false, opened=0, closed=0, totalPL=0, trades=[], lastEntry=price, dailyLoss=0;
+
+function log(m){ document.getElementById('log').innerHTML = new Date().toLocaleTimeString()+' - '+m+'<br>'+document.getElementById('log').innerHTML; }
+function toggle(){
+  running=!running;
+  document.getElementById('status').innerText=running?'RUNNING':'STOPPED';
+  document.getElementById('status').className=running?'green':'red';
+  document.getElementById('toggleBtn').innerText=running?'STOP BOT':'START HFT BOT';
+  document.getElementById('toggleBtn').className=running?'stop':'start';
+  log(running?'HFT Bot Started - DEMO MODE':'HFT Bot Stopped');
+}
+function closeAll(){
+  trades.forEach(t=>closeTrade(t,'Manual Close'));
+  log('Closed all trades');
+}
+function closeTrade(t,reason){
+  let pips = (price - t.entry) * (t.type==='BUY'?1:-1);
+  // For BTCUSD 1 pip approx $1 per 0.05 lot simplified for demo
+  let profit = pips * parseFloat(document.getElementById('lot').value) * 2;
+  balance+=profit; totalPL+=profit; closed++;
+  if(profit<0) dailyLoss+= -profit;
+  trades = trades.filter(x=>x!==t);
+  log(`Closed ${t.type} #${t.id} ${reason} Profit $${profit.toFixed(2)}`);
+  update();
+  if(dailyLoss>=parseFloat(document.getElementById('maxLoss').value)){
+    log('DAILY MAX LOSS HIT - BOT AUTO STOPPED'); toggle();
+  }
+}
+function update(){
+  document.getElementById('bal').innerText='$'+balance.toFixed(2);
+  document.getElementById('price').innerText=price.toFixed(2);
+  document.getElementById('opened').innerText=opened;
+  document.getElementById('closed').innerText=closed;
+  document.getElementById('pl').innerText=(totalPL>=0?'+$':'-$')+Math.abs(totalPL).toFixed(2);
+  document.getElementById('openCount').innerText=trades.length;
+  document.getElementById('positions').innerHTML = trades.length? trades.map(t=>`#${t.id} ${t.type} ${document.getElementById('lot').value} @ ${t.entry.toFixed(2)} - Age ${((Date.now()-t.time)/1000).toFixed(1)}s`).join('<br>') : 'No open positions';
+}
+// Price simulator
+setInterval(()=>{
+  price += (Math.random()-0.48)*8;
+  if(!running) { update(); return; }
+  let dist = parseFloat(document.getElementById('dist').value);
+  let maxTrades = parseFloat(document.getElementById('perWave').value);
+  let minDur = parseFloat(document.getElementById('minDur').value)*1000;
+  // Open new wave trade if price moved Entry Distance
+  if(Math.abs(price-lastEntry) >= dist && trades.length < maxTrades){
+    let type = price>lastEntry?'BUY':'SELL';
+    let id = ++opened;
+    trades.push({id, entry:price, type, time:Date.now()});
+    lastEntry=price;
+    log(`Opened ${type} #${id} @ ${price.toFixed(2)} Lot ${document.getElementById('lot').value}`);
+  }
+  // Check closes
+  [...trades].forEach(t=>{
+    let age = Date.now()-t.time;
+    let move = (price-t.entry)*(t.type==='BUY'?1:-1);
+    let tp = parseFloat(document.getElementById('tp').value);
+    let sl = parseFloat(document.getElementById('sl').value);
+    if(age>=minDur && move>=tp) closeTrade(t,'TP Hit +'+tp+' pips');
+    else if(move<=-sl) closeTrade(t,'SL Hit -'+sl+' pips');
+  });
+  update();
+},500);
+</script>
+</body>
+</html>
